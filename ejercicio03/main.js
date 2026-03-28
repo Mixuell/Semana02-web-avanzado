@@ -1,0 +1,139 @@
+const http = require("http");
+const repo = require("./repository/studentsRepository");
+
+const PORT = 4000;
+
+const server = http.createServer((req, res) => {
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    const { method, url } = req;
+
+    // RUTA: GET /students
+    if (url === "/students" && method === "GET") {
+        res.statusCode = 200;
+        res.end(JSON.stringify(repo.getAll()));
+    }
+
+    // RUTA: GET /students/:id
+    else if (url.startsWith("/students/") && method === "GET") {
+        const id = parseInt(url.split("/")[2]);
+        const student = repo.getById(id);
+        if (student) {
+            res.statusCode = 200;
+            res.end(JSON.stringify(student));
+        } else {
+            res.statusCode = 404;
+            res.end(JSON.stringify({ error: "Estudiante no encontrado" }));
+        }
+    }
+
+    // RUTA: POST /students
+    else if (url === "/students" && method === "POST") {
+        let body = "";
+        req.on("data", chunk => (body += chunk));
+        req.on("end", () => {
+            try {
+                const data = JSON.parse(body || "{}");
+                if (!data.name || !data.email || !data.course || !data.phone) {
+                    res.statusCode = 400;
+                    res.end(JSON.stringify({ error: "Faltan campos requeridos: name, email, course, phone" }));
+                    return;
+                }
+                const newStudent = repo.create(data);
+                res.statusCode = 201;
+                res.end(JSON.stringify(newStudent));
+            } catch (e) {
+                res.statusCode = 400;
+                res.end(JSON.stringify({ error: "JSON inválido" }));
+            }
+        });
+    }
+
+    // RUTA: PUT /students/:id
+    else if (url.startsWith("/students/") && method === "PUT") {
+        const id = parseInt(url.split("/")[2]);
+        let body = "";
+        req.on("data", chunk => (body += chunk));
+        req.on("end", () => {
+            try {
+                const updated = repo.update(id, JSON.parse(body || "{}"));
+                if (updated) {
+                    res.statusCode = 200;
+                    res.end(JSON.stringify(updated));
+                } else {
+                    res.statusCode = 404;
+                    res.end(JSON.stringify({ error: "Estudiante no encontrado" }));
+                }
+            } catch (e) {
+                res.statusCode = 400;
+                res.end(JSON.stringify({ error: "JSON inválido" }));
+            }
+        });
+    }
+
+    // RUTA: DELETE /students/:id
+    else if (url.startsWith("/students/") && method === "DELETE") {
+        const id = parseInt(url.split("/")[2]);
+        const deleted = repo.remove(id);
+        if (deleted) {
+            res.statusCode = 200;
+            res.end(JSON.stringify(deleted));
+        } else {
+            res.statusCode = 404;
+            res.end(JSON.stringify({ error: "Estudiante no encontrado" }));
+        }
+    }
+
+    // RUTA: POST /ListByStatus
+    else if (url === "/ListByStatus" && method === "POST") {
+        let body = "";
+        req.on("data", chunk => (body += chunk));
+        req.on("end", () => {
+            try {
+                const { status } = JSON.parse(body || "{}");
+                if (!status) {
+                    res.statusCode = 400;
+                    res.end(JSON.stringify({ error: "Falta el campo: status" }));
+                    return;
+                }
+                const result = repo.getByStatus(status);
+                res.statusCode = 200;
+                res.end(JSON.stringify(result));
+            } catch (e) {
+                res.statusCode = 400;
+                res.end(JSON.stringify({ error: "JSON inválido" }));
+            }
+        });
+    }
+
+    // RUTA: POST /ListByGrade
+    else if (url === "/ListByGrade" && method === "POST") {
+        let body = "";
+        req.on("data", chunk => (body += chunk));
+        req.on("end", () => {
+            try {
+                const { grade } = JSON.parse(body || "{}");
+                if (grade === undefined) {
+                    res.statusCode = 400;
+                    res.end(JSON.stringify({ error: "Falta el campo: grade" }));
+                    return;
+                }
+                const result = repo.getByGrade(grade);
+                res.statusCode = 200;
+                res.end(JSON.stringify(result));
+            } catch (e) {
+                res.statusCode = 400;
+                res.end(JSON.stringify({ error: "JSON inválido" }));
+            }
+        });
+    }
+
+    // Ruta no encontrada
+    else {
+        res.statusCode = 404;
+        res.end(JSON.stringify({ error: "Ruta no encontrada" }));
+    }
+});
+
+server.listen(PORT, () => {
+    console.log(`API corriendo en http://localhost:${PORT}`);
+});
